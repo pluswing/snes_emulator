@@ -64,7 +64,7 @@ pub struct PPU {
   stat78: u8, // 213Fh RO - STAT78  - PPU2ステータス
 
   // 4200h WO - NMITIMEN- 割り込み有効化レジスタ
-  nmitimen: u8,
+  pub nmitimen: u8,
 
   // 4201h WO - WRIO    - Joypad Programmable I/O Port (Open-Collector Output)
   wrio: u8,
@@ -79,7 +79,7 @@ pub struct PPU {
   vtimeh: u8,
 
   // 4210h RO - RDNMI   - NMIフラグ (Read/Ack)
-  rdnmi: u8,
+  pub rdnmi: u8,
   // 4211h RO - TIMEUP  - H/VタイマーIRQフラグ
   pub timeup: u8,
 
@@ -664,6 +664,7 @@ impl PPU {
       }
       0x4210 => {
         let res = self.rdnmi;
+        // FIXME ひつよう？？
         self.clear_nmi();
         res
       }

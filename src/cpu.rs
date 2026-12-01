@@ -561,7 +561,8 @@ impl CPU {
     }
 
     pub fn run(&mut self) {
-      // self.hvirq();
+      self.nmi();
+      self.hvirq();
         // if let Some(_nmi) = self.bus.poll_nmi_status() {
         //     self.interrupt_nmi();
         // }
@@ -591,33 +592,66 @@ impl CPU {
 
     }
 
+    fn nmi(&mut self) {
+      // NMI がかかると、ステータスフラグと PBR と PC がスタックに積まれ、
+      // PBR はゼロになり、I フラグが 1 になる。
+      // PC には、ネイティブモードの場合は 0x00FFEA から 2 バイト、
+      // エミュレーションモードの場合には 0x00FFFA から 2 バイトの内容が読み込まれる。
+      let flag = (self.bus.ppu.rdnmi & 0x80) != 0;
+      if !flag {
+        return
+      }
+      println!("** NMI");
+      self.bus.ppu.rdnmi = self.bus.ppu.rdnmi & 0x7F;
+
+      // self.bus.ppu.clear_nmi();
+
+      if self.is_emulation_mode() {
+        self.status = self.status & !FLAG_BREAK;
+      } else {
+        self._push(self.program_bank);
+      }
+      self._push_u16(self.program_counter);
+      self._push(self.status);
+      self.status = self.status & !FLAG_DECIMAL;
+      self.status = self.status | FLAG_INTERRRUPT;
+      self.program_bank = 0x00;
+      if self.is_emulation_mode() {
+        self.program_counter = self.mem_read_u16(0xFFFA);
+      } else {
+        self.program_counter = self.mem_read_u16(0xFFEA);
+      }
+    }
+
     fn hvirq(&mut self) {
       if !self.bus.ppu.hirq_flag && !self.bus.ppu.virq_flag {
         return
       }
-      // TODO フラグチェック
+
+      if self.status & FLAG_INTERRRUPT != 0 {
+        return
+      }
 
       println!("H/V IRQ");
-      if self.status & FLAG_INTERRRUPT != 0 {
 
-        if self.is_emulation_mode() {
-          self.status = self.status & !FLAG_BREAK;
-        } else {
-          self._push(self.program_bank);
-        }
-        self._push_u16(self.program_counter);
-        self._push(self.status);
-        self.status = self.status & !FLAG_DECIMAL;
-        self.status = self.status | FLAG_INTERRRUPT;
-        self.program_bank = 0x00;
-        if self.is_emulation_mode() {
-          self.program_counter = self.mem_read_u16(0xFFFE);
-        } else {
-          self.program_counter = self.mem_read_u16(0xFFEE);
-        }
-        self.bus.ppu.hirq_flag = false;
-        self.bus.ppu.virq_flag = false;
+      if self.is_emulation_mode() {
+        self.status = self.status & !FLAG_BREAK;
+      } else {
+        self._push(self.program_bank);
       }
+      self._push_u16(self.program_counter);
+      self._push(self.status);
+      self.status = self.status & !FLAG_DECIMAL;
+      self.status = self.status | FLAG_INTERRRUPT;
+      self.program_bank = 0x00;
+      if self.is_emulation_mode() {
+        self.program_counter = self.mem_read_u16(0xFFFE);
+      } else {
+        self.program_counter = self.mem_read_u16(0xFFEE);
+      }
+      self.bus.ppu.hirq_flag = false;
+      self.bus.ppu.virq_flag = false;
+
       self.bus.ppu.timeup = self.bus.ppu.timeup | 0x80;
     }
 /* ファミコンの割り込み実装。
