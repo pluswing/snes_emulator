@@ -402,7 +402,7 @@ impl Bus {
   fn write_wram(&mut self, data: u8) {
     // println!("write_wram({:06X}, {:02X})", self.wmadd, data);
     // FIXME: DMA で、WRAM からこのレジスタにアクセスすることはできず、 WRAM への書き込み操作は実行されません。
-    // self.mem_write(self.wmadd, data);
+    self.mem_write(self.wmadd, data);
     self.wmadd = self.wmadd.wrapping_add(1);
   }
 
@@ -450,6 +450,7 @@ impl Mem for Bus {
           //   // FIXME カートリッジ 予約済み領域
           //   0x00 // FIXME 何が返るのが正解？
           // }
+          0x4218..=0x421B => 0, // コントローラー 1P/2P
           0x8000..=0xFFFF => self.cartridge.read(bank, addr),
           _ => panic!("not implemented mem_read({:02X}:{:04X})", bank, addr)
         }

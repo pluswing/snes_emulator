@@ -593,16 +593,17 @@ impl CPU {
     }
 
     fn nmi(&mut self) {
-      // NMI がかかると、ステータスフラグと PBR と PC がスタックに積まれ、
-      // PBR はゼロになり、I フラグが 1 になる。
-      // PC には、ネイティブモードの場合は 0x00FFEA から 2 バイト、
-      // エミュレーションモードの場合には 0x00FFFA から 2 バイトの内容が読み込まれる。
-      let flag = (self.bus.ppu.rdnmi & 0x80) != 0;
-      if !flag {
+
+      if (self.bus.ppu.nmitimen & 0x80) == 0 {
         return
       }
+
+      if !self.bus.ppu.nmi_flag {
+        return
+      }
+      self.bus.ppu.nmi_flag = false;
+
       println!("** NMI");
-      self.bus.ppu.rdnmi = self.bus.ppu.rdnmi & 0x7F;
 
       // self.bus.ppu.clear_nmi();
 

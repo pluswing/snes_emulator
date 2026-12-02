@@ -99,6 +99,9 @@ pub struct PPU {
   pub virq_flag: bool,
   hirq_wait_flag: bool,
   virq_wait_flag: bool,
+
+  pub nmi_flag: bool,
+  pub nmi_wait_flag: bool,
 }
 
 const WINDOW_WIDTH: usize = 256;
@@ -169,6 +172,9 @@ impl PPU {
       virq_flag: false,
       hirq_wait_flag: false,
       virq_wait_flag: false,
+
+      nmi_flag: false,
+      nmi_wait_flag: false,
     }
   }
 
@@ -275,11 +281,19 @@ impl PPU {
 
   fn set_nmi(&mut self) {
     self.rdnmi = self.rdnmi | 0x80;
+
+    if !self.nmi_flag && !self.nmi_wait_flag {
+      self.nmi_flag = true;
+      self.nmi_wait_flag = true;
+    }
   }
 
   fn clear_nmi(&mut self) {
     self.rdnmi = self.rdnmi & 0x0F;
     self.vblank_flag = false;
+
+    self.nmi_flag = false;
+    self.nmi_wait_flag = false;
   }
 
   fn bg1_tilemaps(&mut self, y: u32) -> &[u16] {
@@ -664,8 +678,7 @@ impl PPU {
       }
       0x4210 => {
         let res = self.rdnmi;
-        // FIXME ひつよう？？
-        self.clear_nmi();
+        // self.clear_nmi();
         res
       }
       0x4211 => {
