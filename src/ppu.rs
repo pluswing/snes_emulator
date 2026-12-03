@@ -414,13 +414,13 @@ impl PPU {
         self.palette(palette_select, 1)
       };
 
-      let mut base_index = 0;
-      for rgb in &palette {
-        self.screen_state[base_index + 0] = rgb[0];
-        self.screen_state[base_index + 1] = rgb[1];
-        self.screen_state[base_index + 2] = rgb[2];
-        base_index += 3;
-      }
+      // let mut base_index = 0;
+      // for rgb in &palette {
+      //   self.screen_state[base_index + 0] = rgb[0];
+      //   self.screen_state[base_index + 1] = rgb[1];
+      //   self.screen_state[base_index + 2] = rgb[2];
+      //   base_index += 3;
+      // }
 
       for x in 0..8 {
 
@@ -522,7 +522,7 @@ impl PPU {
   }
 
   fn write_cgdata(&mut self, data: u8) {
-    println!("write cgdata(low={}) {:02X} => {:02X}", self.cg_write_low, self.cgadd, data);
+    // println!("write cgdata(low={}) {:02X} => {:02X}", self.cg_write_low, self.cgadd, data);
     if self.cg_write_low {
       self.cgdata[self.cgadd as usize] = self.replace_lsb(self.cgdata[self.cgadd as usize], data);
     } else {

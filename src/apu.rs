@@ -1307,7 +1307,7 @@ impl APU {
   }
 
   pub fn write(&mut self, addr: u16, data: u8) {
-    println!("APU write FROM CPU({:04X}, {:02X})", addr, data);
+    // println!("APU write FROM CPU({:04X}, {:02X})", addr, data);
     match addr {
       0x2140..=0x217F => {
         let port = (addr - 0x2140) % 4;
@@ -1318,7 +1318,7 @@ impl APU {
   }
 
   pub fn read(&mut self, addr: u16) -> u8 {
-    println!("APU read FROM CPU({:04X})", addr);
+    // println!("APU read FROM CPU({:04X})", addr);
     match addr {
       0x2140..=0x217F => {
         // 2140h RW - APUI00  - Main CPU to Sound CPU Communication Port 0        (00h/00h)
@@ -1327,7 +1327,7 @@ impl APU {
         // 2143h RW - APUI03  - Main CPU to Sound CPU Communication Port 3        (00h/00h)
         // 2144h..217Fh    - APU Ports 2140-2143h mirrored to 2144h..217Fh
         let port = (addr - 0x2140) % 4;
-        println!("  {:02X} => {:02X}", port, self.output[port as usize]);
+        // println!("  {:02X} => {:02X}", port, self.output[port as usize]);
         self.output[port as usize]
       }
       _ => panic!("should not reach. APU::read"),

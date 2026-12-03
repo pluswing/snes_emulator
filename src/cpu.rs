@@ -582,7 +582,7 @@ impl CPU {
         self.apply_mode(true);
         match op {
             Some(op) => {
-                println!("{:06X} {}", pc, op.name);
+                // println!("{:06X} {}", pc, op.name);
                 call(self, &op);
                 self.bus.tick();
             }
@@ -1477,7 +1477,7 @@ impl CPU {
       let target = self.get_register_a();
       let addr = self.get_operand_address(mode);
       let value = self.mem_read_auto(addr);
-      println!("CMP:{:?} A:{:04X} V:{:04X}  ADDR:{:06X}", mode, target, value, addr);
+      // println!("CMP:{:?} A:{:04X} V:{:04X}  ADDR:{:06X}", mode, target, value, addr);
       if target >= value {
           self.sec(&AddressingMode::Implied);
       } else {
