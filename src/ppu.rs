@@ -435,18 +435,32 @@ impl PPU {
             // 1010_1010b
             // 3232_1010 (10)
             //  2bpp固定処理
-            let line = tile[tile_y];
-            let palette_index = ((line & (mask << 8)) >> (15 - x)) + ((line & mask) >> (7 - x));
+            let line = tile[tile_y]; // [r0, bp1]、[r0, bp2]
+            let bp1 = (line & (mask << 8)) >> (15 - x);
+            let bp2 = (line & mask) >> (7 - x);
+            let palette_index = (bp1 << 1) + bp2;
+            palette_index
+          }
+          4 => {
+            let mut palette_index = 0;
+            for offset in [8, 0] {
+              let line = tile[tile_y + offset];
+              palette_index = palette_index << 2;
+              let bp1 = (line & (mask << 8)) >> (15 - x);
+              let bp2 = (line & mask) >> (7 - x);
+              palette_index += (bp1 << 1) + bp2;
+            }
             palette_index
           }
           8 => {
-            // 8bpp固定
-            let line = &tile[tile_y..tile_y+4];
             let mut palette_index = 0;
-            // FIXME あとで直す。see: https://sneslab.net/wiki/Graphics_Format#8bpp
-            for v in line {
+            // see: https://sneslab.net/wiki/Graphics_Format#8bpp
+            for offset in [24, 16, 8, 0] {
+              let line = tile[tile_y + offset];
               palette_index = palette_index << 2;
-              palette_index += ((v & (mask << 8)) >> (15 - x)) + ((v & mask) >> (7 - x));
+              let bp1 = (line & (mask << 8)) >> (15 - x);
+              let bp2 = (line & mask) >> (7 - x);
+              palette_index += (bp1 << 1) + bp2;
             }
             palette_index
           }
