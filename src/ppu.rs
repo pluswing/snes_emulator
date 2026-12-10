@@ -296,19 +296,40 @@ impl PPU {
     self.nmi_wait_flag = false;
   }
 
-  fn bg1_tilemaps(&mut self, y: u32) -> &[u16] {
-    // bg1scの下位2ビットは、タイルマップ水平/垂直ミラー。 => 0x2107
-    let base = (((self.bg1sc & 0xFC) as u32) << 8) as usize;
+  fn bgsc(&mut self, bg: u8) -> u8 {
+    match bg {
+      1 => self.bg1sc,
+      2 => self.bg2sc,
+      3 => self.bg3sc,
+      4 => self.bg4sc,
+      _ => panic!("invalid bg: {}", bg)
+    }
+  }
+
+  fn tilemaps(&mut self, bg: u8, y: u32) -> &[u16] {
+    // bgXscの下位2ビットは、タイルマップ水平/垂直ミラー。 => 0x2107
+    let base = (((self.bgsc(bg) & 0xFC) as u32) << 8) as usize;
     let offset: usize = y as usize / 8;
     let base = base + 32 * offset;
     &self.vmdata[base..=base + 32]
   }
 
-  fn bg1tile(&mut self, tileindex: u16) -> &[u16] {
-    let bpp = self.bg_bpp(1);
+  fn bg_base_addr(&mut self, bg: u8) -> usize {
+    match bg {
+      // bg12nbaは、bg1, bg2のデータが入っている。 => 0x210B
+      1 => (((self.bg12nba & 0x0F) as u32) << 12) as usize,
+      2 => (((self.bg12nba & 0xF0) as u32) << 8) as usize,
+      3 => (((self.bg34nba & 0x0F) as u32) << 12) as usize,
+      4 => (((self.bg34nba & 0xF0) as u32) << 8) as usize,
+      _ => panic!("invalid bg: {}", bg)
+    }
+  }
+
+  fn tile(&mut self, bg: u8, tileindex: u16) -> &[u16] {
+    let bpp = self.bg_bpp(bg);
+    // MEMO 修正の必要あり？
     let tilesize: usize = bpp * 8 /* 8x8mode */ / 2 /*byte to word */;
-    // bg12nbaは、bg1, bg2のデータが入っている。 => 0x210B
-    let base = (((self.bg12nba & 0x0F) as u32) << 12) as usize;
+    let base = self.bg_base_addr(bg);
     let addr = base + tilesize * tileindex as usize;
     let data = &self.vmdata[addr..=(addr + tilesize)];
     data
@@ -371,6 +392,20 @@ impl PPU {
     }
   }
 
+  fn draw_list(&self) -> Vec<u8> {
+    match self.bg_mode() {
+      0 => vec![1, 2, 3, 4],
+      1 => vec![1, 2, 3],
+      2	=> vec![1, 2],
+      3 => vec![1, 2],
+      4 => vec![1, 2],
+      5 => vec![1, 2],
+      6 => vec![1],
+      7 => vec![],
+      _ => panic!("not inplement draw_list. mode: {}", self.bg_mode())
+    }
+  }
+
   fn palette(&mut self, palette_select: u16, bg: u8) -> Vec<[u8; 3]> {
     let palette_size = (1 << self.bg_bpp(bg)) as usize;
     let base =  (palette_select as usize) * palette_size;
@@ -386,13 +421,20 @@ impl PPU {
     // TODO
     // BG1HOFS = x offset
     // BG1VOFS = y offset
+    for draw in self.draw_list() {
+      let bg = draw;
+      self.draw_bg_line(scanline, bg);
+    }
+  }
+
+  fn draw_bg_line(&mut self, scanline: u16, bg: u8) {
     let offset_x: u32 = 0;
     let offset_y: u32 = 0;
 
     let ox = offset_x;
     let oy = offset_y + scanline as u32;
 
-    let tilemaps = self.bg1_tilemaps(oy).to_vec();
+    let tilemaps = self.tilemaps(bg, oy).to_vec();
     let tile_y: usize = oy as usize % 8;
 
     let mut draw_x: usize = 0;
@@ -404,23 +446,16 @@ impl PPU {
         continue;
       }
 
-      let tileindex = tilemap & 0x02FF;
+      // FIXME あとで直す。0x03FFが正しい。
+      let tileindex = tilemap & 0x01FF;
       let palette_select = (tilemap & 0x1C00) >> 10;
 
-      let tile = self.bg1tile(tileindex).to_vec();
+      let tile = self.tile(1, tileindex).to_vec();
       let palette = if self.bg_bpp(1) == 8 {
         self.palette(0, 1)
       } else {
         self.palette(palette_select, 1)
       };
-
-      // let mut base_index = 0;
-      // for rgb in &palette {
-      //   self.screen_state[base_index + 0] = rgb[0];
-      //   self.screen_state[base_index + 1] = rgb[1];
-      //   self.screen_state[base_index + 2] = rgb[2];
-      //   base_index += 3;
-      // }
 
       for x in 0..8 {
 

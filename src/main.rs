@@ -13,6 +13,7 @@ use ppu::PPU;
 use sdl3::pixels::{Color, PixelFormat};
 use sdl3::event::{Event, WindowEvent};
 use sdl3::keyboard::Keycode;
+use sdl3::rect::Rect;
 
 fn main() {
 
@@ -36,20 +37,20 @@ fn main() {
 
   let mut event_pump = sdl_context.event_pump().unwrap();
 
-  // TODO BGは1024個のタイルがあるので、、32*32
-  let window2 = video_subsystem.window("BG DEBUG", 32 * 8, 32 * 8)
-        .position_centered()
-        .build()
-        .unwrap();
-  let mut canvas2 = window2.into_canvas();
+  // // TODO BGは1024個のタイルがあるので、、32*32
+  // let window2 = video_subsystem.window("BG DEBUG", 32 * 8, 32 * 8)
+  //       .position_centered()
+  //       .build()
+  //       .unwrap();
+  // let mut canvas2 = window2.into_canvas();
 
-  let creator2 = canvas2.texture_creator();
-  let mut texture2 = creator2
-    .create_texture_target(PixelFormat::RGB24, 32 * 8, 32 * 8)
-    .unwrap();
-  canvas2.set_draw_color(Color::RGB(0, 0, 0));
-  canvas2.clear();
-  canvas2.present();
+  // let creator2 = canvas2.texture_creator();
+  // let mut texture2 = creator2
+  //   .create_texture_target(PixelFormat::RGB24, 32 * 8, 32 * 8)
+  //   .unwrap();
+  // canvas2.set_draw_color(Color::RGB(0, 0, 0));
+  // canvas2.clear();
+  // canvas2.present();
 
   let cartridge = Cartridge::new("rom/SNES/TEST/cputest-full.sfc");
   //let cartridge = Cartridge::new("rom/SNES/TEST/gradient-test.sfc");
@@ -88,8 +89,10 @@ fn main() {
       }
 
       canvas.clear();
+      // FIXME 高解像度モードの場合、screen_stateに合わせて256を変える。
       texture.update(None, &cpu.bus.ppu.screen_state, 256 * 3).unwrap();
-      canvas.copy(&texture, None, None).unwrap();
+      // FIXME 一旦2倍。
+      canvas.copy(&texture, Rect::new(0, 0, 255, 255), Rect::new(0, 0, 512, 512)).unwrap();
 
       canvas.set_draw_color((255, 0, 0));
       canvas.draw_debug_text(format!("FRAME: {}", frame).as_str(), (0, 100)).unwrap();
