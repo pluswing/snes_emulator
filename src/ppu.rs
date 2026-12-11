@@ -311,7 +311,7 @@ impl PPU {
     let base = (((self.bgsc(bg) & 0xFC) as u32) << 8) as usize;
     let offset: usize = y as usize / 8;
     let base = base + 32 * offset;
-    &self.vmdata[base..=base + 32]
+    &self.vmdata[base..base + 32]
   }
 
   fn bg_base_addr(&mut self, bg: u8) -> usize {
@@ -330,8 +330,8 @@ impl PPU {
     // MEMO 修正の必要あり？
     let tilesize: usize = bpp * 8 /* 8x8mode */ / 2 /*byte to word */;
     let base = self.bg_base_addr(bg);
-    let addr = base + tilesize * tileindex as usize;
-    let data = &self.vmdata[addr..=(addr + tilesize)];
+    let addr = (base + tilesize * tileindex as usize) & 0x7FFF;
+    let data = &self.vmdata[addr..(addr + tilesize)];
     data
   }
 
@@ -423,6 +423,12 @@ impl PPU {
     // BG1VOFS = y offset
     for draw in self.draw_list() {
       let bg = draw;
+      // FIXME サブスクリーン指定のみ見ている。
+      // メインスクリーンとの使い分け的な部分が不明。
+      let is_draw = (self.ts & (0x01 << (bg - 1))) != 0;
+      if !is_draw {
+        continue;
+      }
       self.draw_bg_line(scanline, bg);
     }
   }
@@ -447,7 +453,7 @@ impl PPU {
       }
 
       // FIXME あとで直す。0x03FFが正しい。
-      let tileindex = tilemap & 0x01FF;
+      let tileindex = tilemap & 0x03FF;
       let palette_select = (tilemap & 0x1C00) >> 10;
 
       let tile = self.tile(1, tileindex).to_vec();
@@ -645,8 +651,14 @@ impl PPU {
       },
       0x2122 => self.write_cgdata(data),
       0x2123..=0x0212B => {},
-      0x212C => self.tm = data,
-      0x212D => self.ts = data,
+      0x212C => {
+        println!("TM={:02X}", data);
+        self.tm = data
+      }
+      0x212D => {
+        println!("TS={:02X}", data);
+        self.ts = data
+      }
       0x212E => self.tmw = data,
       0x212F => {} // FIXME Window Area Sub Screen Disable
       0x2130 => self.cgwsel = data,
