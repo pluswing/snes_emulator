@@ -1,5 +1,4 @@
 use core::panic;
-use std::ops::{Range, RangeInclusive};
 
 fn bgr555_to_rgb888(data: u16) -> [u8; 3] {
   // .BBB BBGG GGGR RRRR
@@ -44,6 +43,7 @@ pub struct PPU {
   tmw: u8, // 212Eh WO - TMW     - Window Area Main Screen Disable
   cgwsel: u8, // 2130h WO - CGWSEL  - ColorMath制御レジスタA
   cgadsub: u8, // 2131h WO - CGADSUB - ColorMath制御レジスタB
+  coldata: u8, // 2132h WO - COLDATA - Color Math Sub Screen Backdrop Color
   setini: u8, // 2133h WO - SETINI  - ディスプレイ制御レジスタ2
   // 2116h WO - VMADDL  - VRAMアドレス (下位8bit)
   // 2117h WO - VMADDH  - VRAMアドレス (上位8bit)
@@ -87,6 +87,7 @@ pub struct PPU {
   // flags
   pub frame_updated: bool,
   pub screen_state: Vec<u8>,
+  pub sub_screen_state: Vec<u8>,
 
   pub h_counter: u16,
   pub v_counter: u16,
@@ -136,6 +137,7 @@ impl PPU {
       tmw: 0,
       cgwsel: 0,
       cgadsub: 0,
+      coldata: 0,
       setini: 0,
       vmadd: 0,
       vmdata: vec![0; 32 * 1024], // 32K Word
@@ -160,6 +162,7 @@ impl PPU {
 
       frame_updated: false,
       screen_state: vec![0; WINDOW_WIDTH * WINDOW_HEIGHT * 3],
+      sub_screen_state: vec![0; WINDOW_WIDTH * WINDOW_HEIGHT * 3],
 
       h_counter: 0,
       v_counter: 0,
@@ -425,15 +428,27 @@ impl PPU {
       let bg = draw;
       // FIXME サブスクリーン指定のみ見ている。
       // メインスクリーンとの使い分け的な部分が不明。
-      let is_draw = (self.ts & (0x01 << (bg - 1))) != 0;
-      if !is_draw {
-        continue;
+      if (self.ts & (0x01 << (bg - 1))) != 0 {
+        self.draw_bg_line(scanline, bg, false);
       }
-      self.draw_bg_line(scanline, bg);
+      if (self.tm & (0x01 << (bg - 1))) != 0 {
+        self.draw_bg_line(scanline, bg, true);
+      }
+    }
+    self.blend_screen_state()
+  }
+
+  fn blend_screen_state(&mut self) {
+    // FIXME 透明等対応必要。
+    if (self.cgwsel & 0x02) != 0 {
+      // サブスクリーンを追加。
+      for (i, v) in self.sub_screen_state.iter().enumerate() {
+        self.screen_state[i] = *v;
+      }
     }
   }
 
-  fn draw_bg_line(&mut self, scanline: u16, bg: u8) {
+  fn draw_bg_line(&mut self, scanline: u16, bg: u8, main_screen: bool) {
     let offset_x: u32 = 0;
     let offset_y: u32 = 0;
 
@@ -511,9 +526,15 @@ impl PPU {
         let rgb: [u8; 3] = palette[palette_index as usize];
 
         let base_index = (scanline as usize * WINDOW_WIDTH + draw_x) * 3;
-        self.screen_state[base_index + 0] = rgb[0];
-        self.screen_state[base_index + 1] = rgb[1];
-        self.screen_state[base_index + 2] = rgb[2];
+        if main_screen {
+          self.screen_state[base_index + 0] = rgb[0];
+          self.screen_state[base_index + 1] = rgb[1];
+          self.screen_state[base_index + 2] = rgb[2];
+        } else {
+          self.sub_screen_state[base_index + 0] = rgb[0];
+          self.sub_screen_state[base_index + 1] = rgb[1];
+          self.sub_screen_state[base_index + 2] = rgb[2];
+        };
         draw_x += 1;
       }
     }
@@ -661,9 +682,18 @@ impl PPU {
       }
       0x212E => self.tmw = data,
       0x212F => {} // FIXME Window Area Sub Screen Disable
-      0x2130 => self.cgwsel = data,
-      0x2131 => self.cgadsub = data,
-      0x2132 => {} // FIXME Color Math Sub Screen Backdrop Color
+      0x2130 => {
+        println!("GCWSEL={:02X}", data);
+        self.cgwsel = data
+      }
+      0x2131 => {
+        println!("GCADSUB={:02X}", data);
+        self.cgadsub = data
+      }
+      0x2132 => {
+        println!("COLDATA={:02X}", data);
+        self.coldata = data
+      }
       0x2133 => self.setini = data,
       0x2116 => {
         self.vmadd = self.replace_lsb(self.vmadd, data);
