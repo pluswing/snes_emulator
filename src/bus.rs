@@ -50,6 +50,16 @@ pub struct Bus {
   // 4213h RO - RDIO    - Joypad Programmable I/O Port (Input)
   rdio: u8,
 
+  wrmpya: u8, // 4202h WO - WRMPYA  - 被乗数レジスタ
+  wrmpyb: u8, // 4203h WO - WRMPYB  - 乗数レジスタ
+  wrdivl: u8, // 4204h WO - WRDIVL  - 被除数レジスタ (下位8bit)
+  wrdivh: u8, // 4205h WO - WRDIVH  - 被除数レジスタ (上位8bit)
+  wrdivb: u8, // 4206h WO - WRDIVB  - 除数レジスタ
+  rddivl: u8, // 4214h RO - RDDIVL  - 商レジスタ (下位8bit)
+  rddivh: u8, // 4215h RO - RDDIVH  - 商レジスタ (上位8bit)
+  rdmpyl: u8, // 4216h RO - RDMPYL  - 積/余りレジスタ (下位8bit)
+  rdmpyh: u8, // 4217h RO - RDMPYH  - 積/余りレジスタ (上位8bit)
+
   // DMA / HDMA
   mdmean: u8, // 420Bh WO - MDMAEN  - GDMAチャネルレジスタ
   hdmean: u8, // 420Ch WO - HDMAEN  - HDMAチャネルレジスタ
@@ -99,6 +109,17 @@ impl Bus {
       cycles: 0,
 
       rdio: 0x00,
+
+      wrmpya: 0xFF,
+      wrmpyb: 0xFF,
+      wrdivl: 0xFF,
+      wrdivh: 0xFF,
+      wrdivb: 0xFF,
+
+      rddivl: 0x00,
+      rddivh: 0x00,
+      rdmpyl: 0x00,
+      rdmpyh: 0x00,
 
       mdmean: 0x00,
       hdmean: 0x00,
@@ -441,7 +462,11 @@ impl Mem for Bus {
           0x2180..=0x2183 => self.read_wram_registers(addr),
           0x4210..=0x4212 => self.ppu.read(addr),
           0x4213 => self.rdio,
-          // 0x4214..=0x421F => {
+          0x4214 => self.rddivl,
+          0x4215 => self.rddivh,
+          0x4216 => self.rdmpyl,
+          0x4217 => self.rdmpyh,
+          // 0x4218..=0x421F => {
           //   // println!("mem_read({:02X}:{:04X})", bank, addr);
           //   0
           // }
@@ -501,7 +526,34 @@ impl Mem for Bus {
           0x4200..=0x4201 => self.ppu.write(addr, data),
           0x420B => self.write_dma_registers(addr, data),
           0x420C => self.write_dma_registers(addr, data),
-          0x4202..=0x420D => {
+          0x4202 => self.wrmpya = data,
+          0x4203 => {
+            self.wrmpyb = data;
+            // 0x4203 に書き込んだ 8 "マシンサイクル" (およそ 48 マスターサイクル) 後に、
+            // 乗算した結果を 0x4216 ～ 0x4217 から読み込むことができる。
+            let v = (self.wrmpya as u16) * (self.wrmpyb as u16);
+            self.rdmpyl = (v & 0x00FF) as u8;
+            self.rdmpyh = ((v & 0xFF00) >> 8) as u8;
+          }
+          0x4204 => self.wrdivl = data,
+          0x4205 => self.wrdivh = data,
+          0x4206 => {
+            self.wrdivb = data;
+            // 0x4206 に書き込んだ 16 "マシンサイクル" (およそ 96 マスターサイクル) 後に、
+            // 除算結果の商を 0x4214 ～ 0x4215 から、 余りを 0x4216 ～ 0x4217 から読み込むことができます。
+            let a = ((self.wrdivh as u16) << 8) | (self.wrdivl as u16);
+            if self.wrdivb == 0 {
+              return
+            }
+            let v = a / (self.wrdivb as u16);
+            self.rddivl = (v & 0x00FF) as u8;
+            self.rddivh = ((v & 0xFF00) >> 8) as u8;
+            let b = a - v;
+            self.rdmpyl = (b & 0x00FF) as u8;
+            self.rdmpyh = ((b & 0xFF00) >> 8) as u8;
+          }
+
+          0x4207..=0x420D => {
             // ~
             // 420Dh WO - MEMSEL  - WS2制御レジスタ
             println!("mem_write({:02X}:{:04X}, {:02X})", bank, addr, data)
