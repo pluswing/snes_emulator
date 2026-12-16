@@ -85,6 +85,15 @@ pub struct Bus {
   // 2183h WO - WMADDH  - WRAMアドレスレジスタ (上位1bit)  (W)
   wmadd: u32,
 
+  pub joy1l: u8, // 4218h RO - JOY1L   - Joypad1レジスタ (下位8bit)
+  pub joy1h: u8, // 4219h RO - JOY1H   - Joypad1レジスタ (上位8bit)
+  joy2l: u8, // 421Ah RO - JOY2L   - Joypad2レジスタ (下位8bit)
+  joy2h: u8, // 421Bh RO - JOY2H   - Joypad2レジスタ (上位8bit)
+  joy3l: u8, // 421Ch RO - JOY3L   - Joypad3レジスタ (下位8bit)
+  joy3h: u8, // 421Dh RO - JOY3H   - Joypad3レジスタ (上位8bit)
+  joy4l: u8, // 421Eh RO - JOY4L   - Joypad4レジスタ (下位8bit)
+  joy4h: u8, // 421Fh RO - JOY4H   - Joypad4レジスタ (上位8bit)
+
   transfered_hdma: bool,
   transfer: [bool; 8],
   hdma_transfer_finished: [bool; 8],
@@ -131,6 +140,15 @@ impl Bus {
       ntrl: [0xFF; 8],
 
       wmadd: 0x000000,
+
+      joy1l: 0x00,
+      joy1h: 0x00,
+      joy2l: 0x00,
+      joy2h: 0x00,
+      joy3l: 0x00,
+      joy3h: 0x00,
+      joy4l: 0x00,
+      joy4h: 0x00,
 
       transfered_hdma: false,
       transfer: [false; 8],
@@ -212,7 +230,9 @@ impl Bus {
           for _ in 0..transfer_size {
             if direction == DMADrection::CPU_TO_PPU {
               let v = self.mem_read(memory_addr as u32);
+              println!("WRITE: {:04X}", ppu_addr);
               self.mem_write(ppu_addr, v);
+              println!("DONE");
               memory_addr = (memory_addr & 0xFF0000) | ((memory_addr + (1 * increment_weight)) & 0x00FFFF);
             } else {
               // panic!("not inplement DMA 1レジスタ1書き込み PPU to CPU")
@@ -259,6 +279,8 @@ impl Bus {
         // 0b111	2レジスタ2書き込み(それぞれ)	4 バイト: p, p, p+1, p+1
         _ => panic!("not inplement DMA mode ({:03b})", mode)
       }
+
+      println!(" => DMA DONE")
     }
   }
 
@@ -466,6 +488,14 @@ impl Mem for Bus {
           0x4215 => self.rddivh,
           0x4216 => self.rdmpyl,
           0x4217 => self.rdmpyh,
+          0x4218 => self.joy1l,
+          0x4219 => self.joy1h,
+          0x421A => self.joy2l,
+          0x421B => self.joy2h,
+          0x421C => self.joy3l,
+          0x421D => self.joy3h,
+          0x421E => self.joy4l,
+          0x421F => self.joy4h,
           // 0x4218..=0x421F => {
           //   // println!("mem_read({:02X}:{:04X})", bank, addr);
           //   0
@@ -475,7 +505,6 @@ impl Mem for Bus {
           //   // FIXME カートリッジ 予約済み領域
           //   0x00 // FIXME 何が返るのが正解？
           // }
-          0x4218..=0x421B => 0, // コントローラー 1P/2P
           0x8000..=0xFFFF => self.cartridge.read(bank, addr),
           _ => panic!("not implemented mem_read({:02X}:{:04X})", bank, addr)
         }
@@ -508,7 +537,6 @@ impl Mem for Bus {
   fn mem_write(&mut self, addr: u32, data: u8) {
     let bank = ((addr & 0xFF_0000) >> 16) as u8;
     let addr = (addr & 0x00_FFFF) as u16;
-
     self.cycles += memory_speed(bank, addr) as u32;
 
     match bank {
@@ -545,12 +573,13 @@ impl Mem for Bus {
             if self.wrdivb == 0 {
               return
             }
-            let v = a / (self.wrdivb as u16);
+            let b = self.wrdivb as u16;
+            let v = a / b;
             self.rddivl = (v & 0x00FF) as u8;
             self.rddivh = ((v & 0xFF00) >> 8) as u8;
-            let b = a - v;
-            self.rdmpyl = (b & 0x00FF) as u8;
-            self.rdmpyh = ((b & 0xFF00) >> 8) as u8;
+            let c = a - v * b;
+            self.rdmpyl = (c & 0x00FF) as u8;
+            self.rdmpyh = ((c & 0xFF00) >> 8) as u8;
           }
 
           0x4207..=0x420D => {

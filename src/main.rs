@@ -84,6 +84,52 @@ fn main() {
           Event::KeyDown { keycode: Some(Keycode::Escape), .. } => {
               break 'running
           },
+
+          // JOY1
+          // L => a	x	l	r 0 0 0 0
+          // H => b	y	e	t	U	D	L	R
+          // A
+          Event::KeyDown { keycode: Some(Keycode::A), .. } => {
+            cpu.bus.joy1l = cpu.bus.joy1l | 0x80;
+          }
+          Event::KeyUp { keycode: Some(Keycode::A), .. } => {
+            cpu.bus.joy1l = cpu.bus.joy1l & (!0x80);
+          }
+          // B
+          Event::KeyDown { keycode: Some(Keycode::S), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h | 0x80;
+          }
+          Event::KeyUp { keycode: Some(Keycode::S), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h & (!0x80);
+          }
+          // Up
+          Event::KeyDown { keycode: Some(Keycode::Up), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h | 0x08;
+          }
+          Event::KeyUp { keycode: Some(Keycode::Up), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h & (!0x08);
+          }
+          // Down
+          Event::KeyDown { keycode: Some(Keycode::Down), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h | 0x04;
+          }
+          Event::KeyUp { keycode: Some(Keycode::Down), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h & (!0x04);
+          }
+          // Left
+          Event::KeyDown { keycode: Some(Keycode::Left), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h | 0x02;
+          }
+          Event::KeyUp { keycode: Some(Keycode::Left), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h & (!0x02);
+          }
+          // Right
+          Event::KeyDown { keycode: Some(Keycode::Right), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h | 0x01;
+          }
+          Event::KeyUp { keycode: Some(Keycode::Right), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h & (!0x01);
+          }
           _ => {}
         }
       }
