@@ -38,19 +38,19 @@ fn main() {
   let mut event_pump = sdl_context.event_pump().unwrap();
 
   // // TODO BGは1024個のタイルがあるので、、32*32
-  // let window2 = video_subsystem.window("BG DEBUG", 32 * 8, 32 * 8)
-  //       .position_centered()
-  //       .build()
-  //       .unwrap();
-  // let mut canvas2 = window2.into_canvas();
+  let window2 = video_subsystem.window("BG DEBUG", 32 * 8, 32 * 8)
+        .position_centered()
+        .build()
+        .unwrap();
+  let mut canvas2 = window2.into_canvas();
 
-  // let creator2 = canvas2.texture_creator();
-  // let mut texture2 = creator2
-  //   .create_texture_target(PixelFormat::RGB24, 32 * 8, 32 * 8)
-  //   .unwrap();
-  // canvas2.set_draw_color(Color::RGB(0, 0, 0));
-  // canvas2.clear();
-  // canvas2.present();
+  let creator2 = canvas2.texture_creator();
+  let mut texture2 = creator2
+    .create_texture_target(PixelFormat::RGB24, 32 * 8, 32 * 8)
+    .unwrap();
+  canvas2.set_draw_color(Color::RGB(0, 0, 0));
+  canvas2.clear();
+  canvas2.present();
 
   let cartridge = Cartridge::new("rom/SNES/TEST/cputest-full.sfc");
   //let cartridge = Cartridge::new("rom/SNES/TEST/gradient-test.sfc");
@@ -144,6 +144,11 @@ fn main() {
       canvas.draw_debug_text(format!("FRAME: {}", frame).as_str(), (0, 100)).unwrap();
 
       canvas.present();
+
+      canvas2.clear();
+      texture2.update(None, &cpu.bus.ppu.debug_screen_state, 32 * 8 * 3).unwrap();
+      canvas2.copy(&texture2, None, None).unwrap();
+      canvas2.present();
     }
 
     // ::std::thread::sleep(Duration::new(0,   1_000_000_000u32 / 60));

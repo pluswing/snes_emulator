@@ -103,6 +103,8 @@ pub struct PPU {
 
   pub nmi_flag: bool,
   pub nmi_wait_flag: bool,
+
+  pub debug_screen_state: Vec<u8>,
 }
 
 const WINDOW_WIDTH: usize = 256;
@@ -178,7 +180,28 @@ impl PPU {
 
       nmi_flag: false,
       nmi_wait_flag: false,
+
+      debug_screen_state: vec![0; 32 * 8 * 32 * 8 * 3],
     }
+  }
+
+  fn draw_debug_screen(&mut self) {
+    let palettes = self.palette(0, 3);
+    for i in 0..16 {
+      for y in 0..8 {
+        for x in 0..8 {
+          let dx = x + (i * 8);
+          let dy = y;
+          let base_index = (dx * 3) + (dy * 32 * 8 * 3);
+          let rgb = palettes[i];
+          self.debug_screen_state[base_index + 0] = rgb[0];
+          self.debug_screen_state[base_index + 1] = rgb[1];
+          self.debug_screen_state[base_index + 2] = rgb[2];
+        }
+      }
+    }
+
+
   }
 
   // 256x224px
@@ -230,6 +253,7 @@ impl PPU {
       self.v_counter = 0;
       self.virq_wait_flag = true;
       self.clear_nmi();
+      // self.draw_debug_screen();
     }
 
     // V-Blank フラグ V-Blank中はセットされている。
@@ -424,18 +448,20 @@ impl PPU {
     // TODO
     // BG1HOFS = x offset
     // BG1VOFS = y offset
+    self.draw_bg_line(scanline, 3, true);
     for draw in self.draw_list() {
       let bg = draw;
       // FIXME サブスクリーン指定のみ見ている。
       // メインスクリーンとの使い分け的な部分が不明。
+
       if (self.ts & (0x01 << (bg - 1))) != 0 {
-        self.draw_bg_line(scanline, bg, false);
+        // self.draw_bg_line(scanline, bg, false);
       }
       if (self.tm & (0x01 << (bg - 1))) != 0 {
-        self.draw_bg_line(scanline, bg, true);
+        // self.draw_bg_line(scanline, bg, true);
       }
     }
-    self.blend_screen_state()
+    // self.blend_screen_state()
   }
 
   fn blend_screen_state(&mut self) {

@@ -45,8 +45,8 @@ impl Cartridge {
         // LoROM/32K Banks             Mode 20 (LoROM)
         match bank {
           0x00..=0x2F => {
-            // panic!("write ROM: {:02X}:{:04X}", bank, addr)
-            println!("write ROM: {:02X}:{:04X}", bank, addr)
+            panic!("write ROM: {:02X}:{:04X}", bank, addr)
+            // println!("write ROM: {:02X}:{:04X}", bank, addr)
           }
           0x70..=0x7D => {
             match addr {
@@ -86,6 +86,43 @@ impl Cartridge {
       }
       0x1 => {
         // HiROM/64K Banks             Mode 21 (HiROM)
+        match bank {
+          0x00..=0x2F => {
+            // 0x0000-0x1FFF	下位RAM
+            // 0x8000-0xFFFF	Mode 21 ROM (0xC0-0xEFより)
+          }
+          0x30..=0x3F => {
+            // 0x0000-0x1FFF	下位RAM
+            // 0x6000-0x7FFF	Mode 21 SRAM (128Kバイト)
+            // 0x8000-0xFFFF	Mode 21 ROM (0xF0-0xFFより)
+          }
+          0x40..=0x5F => {
+            // 0x0000-0xFFFF	Mode 21 ROM
+          }
+          0x60..=0x6F => {
+            // 	0x0000-0x7FFF	予約済み
+          }
+          0x70..=0x77 => {
+            // Mode 20 SRAM (256Kバイト)
+          }
+          0x78..=0x7D => {
+            // 0x0000-0xFFFF	予約済み
+          }
+          0x7E => {
+            // 0x0000-0x1FFF	下位RAM
+            // 0x2000-0x7FFF	上位RAM
+            // 0x8000-0xFFFF	拡張RAM
+          }
+          0x7F => {
+            // 0x0000-0xFFFF	拡張RAM
+          }
+          0x80..=0xBF => {
+            // 0x0000-0xFFFF	バンク0x00-0x3Fのミラー
+          }
+          0xC0..=0xFF => {
+            // 0x0000-0xFFFF	Mode 21 ROM
+          }
+        }
       }
       // 2=LoROM/32K Banks + S-DD1     Mode 22 (mappable) "Super MMC"
       // 3=LoROM/32K Banks + SA-1      Mode 23 (mappable) "Emulates Super MMC"
