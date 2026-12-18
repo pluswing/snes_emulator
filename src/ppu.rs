@@ -186,22 +186,42 @@ impl PPU {
   }
 
   fn draw_debug_screen(&mut self) {
-    let palettes = self.palette(0, 3);
-    for i in 0..16 {
-      for y in 0..8 {
-        for x in 0..8 {
-          let dx = x + (i * 8);
-          let dy = y;
-          let base_index = (dx * 3) + (dy * 32 * 8 * 3);
-          let rgb = palettes[i];
-          self.debug_screen_state[base_index + 0] = rgb[0];
-          self.debug_screen_state[base_index + 1] = rgb[1];
-          self.debug_screen_state[base_index + 2] = rgb[2];
+    if self.bg_mode() != 1 {
+      return;
+    }
+    let bg = 3;
+    let palette = self.palette(0, bg);
+    for y in 0..32 {
+      for x in 0..32 {
+        let index = y * 32 + x;
+        let tile = self.tile(bg, index).to_vec();
+        for tx in 0..8 {
+          for ty in 0..8 {
+            let palette_index = self.palette_index(bg, &tile, ty, tx);
+            let rgb = palette[palette_index as usize];
+            let dx = x * 8 + tx as u16;
+            let dy = y * 8 + ty as u16;
+            let i = ((dy * (32 * 8) + dx) * 3) as usize;
+            self.debug_screen_state[i + 0] = rgb[0];
+            self.debug_screen_state[i + 1] = rgb[1];
+            self.debug_screen_state[i + 2] = rgb[2];
+          }
         }
       }
     }
-
-
+    // for i in 0..16 {
+    //   for y in 0..8 {
+    //     for x in 0..8 {
+    //       let dx = x + (i * 8);
+    //       let dy = y;
+    //       let base_index = (dx * 3) + (dy * 32 * 8 * 3);
+    //       let rgb = palettes[i];
+    //       self.debug_screen_state[base_index + 0] = rgb[0];
+    //       self.debug_screen_state[base_index + 1] = rgb[1];
+    //       self.debug_screen_state[base_index + 2] = rgb[2];
+    //     }
+    //   }
+    // }
   }
 
   // 256x224px
@@ -253,7 +273,7 @@ impl PPU {
       self.v_counter = 0;
       self.virq_wait_flag = true;
       self.clear_nmi();
-      // self.draw_debug_screen();
+      self.draw_debug_screen();
     }
 
     // V-Blank フラグ V-Blank中はセットされている。
@@ -434,7 +454,9 @@ impl PPU {
   }
 
   fn palette(&mut self, palette_select: u16, bg: u8) -> Vec<[u8; 3]> {
-    let palette_size = (1 << self.bg_bpp(bg)) as usize;
+    let bpp = self.bg_bpp(bg);
+    let palette_select = if bpp == 8 { 0 } else { palette_select };
+    let palette_size = (1 << bpp) as usize;
     let base =  (palette_select as usize) * palette_size;
     let data = &self.cgdata[base..base+palette_size];
     let mut res: Vec<[u8; 3]> = vec![];
@@ -448,17 +470,16 @@ impl PPU {
     // TODO
     // BG1HOFS = x offset
     // BG1VOFS = y offset
-    self.draw_bg_line(scanline, 3, true);
     for draw in self.draw_list() {
       let bg = draw;
       // FIXME サブスクリーン指定のみ見ている。
       // メインスクリーンとの使い分け的な部分が不明。
 
       if (self.ts & (0x01 << (bg - 1))) != 0 {
-        // self.draw_bg_line(scanline, bg, false);
+        self.draw_bg_line(scanline, bg, false);
       }
       if (self.tm & (0x01 << (bg - 1))) != 0 {
-        // self.draw_bg_line(scanline, bg, true);
+        self.draw_bg_line(scanline, bg, true);
       }
     }
     // self.blend_screen_state()
@@ -497,12 +518,8 @@ impl PPU {
       let tileindex = tilemap & 0x03FF;
       let palette_select = (tilemap & 0x1C00) >> 10;
 
-      let tile = self.tile(1, tileindex).to_vec();
-      let palette = if self.bg_bpp(1) == 8 {
-        self.palette(0, 1)
-      } else {
-        self.palette(palette_select, 1)
-      };
+      let tile = self.tile(bg, tileindex).to_vec();
+      let palette = self.palette(palette_select, bg);
 
       for x in 0..8 {
 
@@ -510,45 +527,7 @@ impl PPU {
           break;
         }
 
-        let mask = 0x80 >> x;
-        let palette_index = match self.bg_bpp(1) {
-          2 => {
-            // 1111_0000b
-            // 1010_1010b
-            // 3232_1010 (10)
-            //  2bpp固定処理
-            let line = tile[tile_y]; // [r0, bp1]、[r0, bp2]
-            let bp1 = (line & (mask << 8)) >> (15 - x);
-            let bp2 = (line & mask) >> (7 - x);
-            let palette_index = (bp1 << 1) + bp2;
-            palette_index
-          }
-          4 => {
-            let mut palette_index = 0;
-            for offset in [8, 0] {
-              let line = tile[tile_y + offset];
-              palette_index = palette_index << 2;
-              let bp1 = (line & (mask << 8)) >> (15 - x);
-              let bp2 = (line & mask) >> (7 - x);
-              palette_index += (bp1 << 1) + bp2;
-            }
-            palette_index
-          }
-          8 => {
-            let mut palette_index = 0;
-            // see: https://sneslab.net/wiki/Graphics_Format#8bpp
-            for offset in [24, 16, 8, 0] {
-              let line = tile[tile_y + offset];
-              palette_index = palette_index << 2;
-              let bp1 = (line & (mask << 8)) >> (15 - x);
-              let bp2 = (line & mask) >> (7 - x);
-              palette_index += (bp1 << 1) + bp2;
-            }
-            palette_index
-          }
-          _ => 0
-        };
-
+        let palette_index = self.palette_index(bg, &tile, tile_y, x);
         let rgb: [u8; 3] = palette[palette_index as usize];
 
         let base_index = (scanline as usize * WINDOW_WIDTH + draw_x) * 3;
@@ -563,6 +542,47 @@ impl PPU {
         };
         draw_x += 1;
       }
+    }
+  }
+
+  fn palette_index(&mut self, bg: u8, tile: &Vec<u16>, tile_y: usize, x: u8) -> u16 {
+    let mask = 0x80 >> x;
+    match self.bg_bpp(bg) {
+      2 => {
+        // 1111_0000b
+        // 1010_1010b
+        // 3232_1010 (10)
+        //  2bpp固定処理
+        let line = tile[tile_y]; // [r0, bp1]、[r0, bp2]
+        let bp1 = (line & (mask << 8)) >> (15 - x);
+        let bp2 = (line & mask) >> (7 - x);
+        let palette_index = (bp1 << 1) + bp2;
+        palette_index
+      }
+      4 => {
+        let mut palette_index = 0;
+        for offset in [8, 0] {
+          let line = tile[tile_y + offset];
+          palette_index = palette_index << 2;
+          let bp1 = (line & (mask << 8)) >> (15 - x);
+          let bp2 = (line & mask) >> (7 - x);
+          palette_index += (bp1 << 1) + bp2;
+        }
+        palette_index
+      }
+      8 => {
+        let mut palette_index = 0;
+        // see: https://sneslab.net/wiki/Graphics_Format#8bpp
+        for offset in [24, 16, 8, 0] {
+          let line = tile[tile_y + offset];
+          palette_index = palette_index << 2;
+          let bp1 = (line & (mask << 8)) >> (15 - x);
+          let bp2 = (line & mask) >> (7 - x);
+          palette_index += (bp1 << 1) + bp2;
+        }
+        palette_index
+      }
+      _ => 0
     }
   }
 
