@@ -546,6 +546,9 @@ impl Mem for Bus {
             // println!("WRITE WRAM {:04X} => {:02X}", addr, data);
             self.wram[addr as usize] = data;
           }
+          0x2000..=0x20FF => {
+            println!("mem_write({:02X}:{:04X}, {:02X})", bank, addr, data)
+          }
           0x2100..=0x213F => self.ppu.write(addr, data),
           0x2140..=0x217F => self.apu.write(addr, data),
           0x2180..=0x2183 => self.write_wram_registers(addr, data),

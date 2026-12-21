@@ -130,6 +130,20 @@ fn main() {
           Event::KeyUp { keycode: Some(Keycode::Right), .. } => {
             cpu.bus.joy1h = cpu.bus.joy1h & (!0x01);
           }
+          // Start
+          Event::KeyDown { keycode: Some(Keycode::Return), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h | 0x01;
+          }
+          Event::KeyUp { keycode: Some(Keycode::Return), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h & (!0x10);
+          }
+          // Select
+          Event::KeyDown { keycode: Some(Keycode::Space), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h | 0x20;
+          }
+          Event::KeyUp { keycode: Some(Keycode::Space), .. } => {
+            cpu.bus.joy1h = cpu.bus.joy1h & (!0x20);
+          }
           _ => {}
         }
       }

@@ -496,6 +496,7 @@ impl PPU {
   }
 
   fn draw_bg_line(&mut self, scanline: u16, bg: u8, main_screen: bool) {
+    // FIXME スクロールも対応必要
     let offset_x: u32 = 0;
     let offset_y: u32 = 0;
 
@@ -503,7 +504,6 @@ impl PPU {
     let oy = offset_y + scanline as u32;
 
     let tilemaps = self.tilemaps(bg, oy).to_vec();
-    let tile_y: usize = oy as usize % 8;
 
     let mut draw_x: usize = 0;
     for (i, tilemap) in tilemaps.iter().enumerate() {
@@ -514,20 +514,35 @@ impl PPU {
         continue;
       }
 
-      // FIXME あとで直す。0x03FFが正しい。
       let tileindex = tilemap & 0x03FF;
       let palette_select = (tilemap & 0x1C00) >> 10;
+      let vertical_flip = (tilemap & 0x8000) != 0;
+      let horizontal_flip = (tilemap & 0x4000) != 0;
+      let priority = (tilemap & 0x2000) != 0;
+
+
+      let tile_y: usize = if vertical_flip {
+        7 - (oy as usize % 8)
+      } else {
+        oy as usize % 8
+      };
+
 
       let tile = self.tile(bg, tileindex).to_vec();
       let palette = self.palette(palette_select, bg);
 
-      for x in 0..8 {
+      let xrange: Box<dyn Iterator<Item = i32>> = if horizontal_flip {
+          Box::new((0..8).rev())
+      } else {
+          Box::new(0..8)
+      };
+      for x in xrange {
 
         if draw_x > WINDOW_WIDTH {
           break;
         }
 
-        let palette_index = self.palette_index(bg, &tile, tile_y, x);
+        let palette_index = self.palette_index(bg, &tile, tile_y, x as u8);
         let rgb: [u8; 3] = palette[palette_index as usize];
 
         let base_index = (scanline as usize * WINDOW_WIDTH + draw_x) * 3;
@@ -741,6 +756,9 @@ impl PPU {
         self.coldata = data
       }
       0x2133 => self.setini = data,
+      0x2134 => {} // DQ5でアクセス。READ ONNYのはず。
+      0x2135 => {}
+      0x2136 => {}
       0x2116 => {
         self.vmadd = self.replace_lsb(self.vmadd, data);
       }
