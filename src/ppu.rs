@@ -199,9 +199,9 @@ impl PPU {
           for ty in 0..8 {
             let palette_index = self.palette_index(bg, &tile, ty, tx);
             let rgb = palette[palette_index as usize];
-            let dx = x * 8 + tx as u16;
-            let dy = y * 8 + ty as u16;
-            let i = ((dy * (32 * 8) + dx) * 3) as usize;
+            let dx = x as usize * 8 + tx as usize;
+            let dy = y as usize * 8 + ty as usize;
+            let i = (dy * (32 * 8) + dx) * 3;
             self.debug_screen_state[i + 0] = rgb[0];
             self.debug_screen_state[i + 1] = rgb[1];
             self.debug_screen_state[i + 2] = rgb[2];

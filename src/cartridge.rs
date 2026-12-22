@@ -86,43 +86,6 @@ impl Cartridge {
       }
       0x1 => {
         // HiROM/64K Banks             Mode 21 (HiROM)
-        match bank {
-          0x00..=0x2F => {
-            // 0x0000-0x1FFF	下位RAM
-            // 0x8000-0xFFFF	Mode 21 ROM (0xC0-0xEFより)
-          }
-          0x30..=0x3F => {
-            // 0x0000-0x1FFF	下位RAM
-            // 0x6000-0x7FFF	Mode 21 SRAM (128Kバイト)
-            // 0x8000-0xFFFF	Mode 21 ROM (0xF0-0xFFより)
-          }
-          0x40..=0x5F => {
-            // 0x0000-0xFFFF	Mode 21 ROM
-          }
-          0x60..=0x6F => {
-            // 	0x0000-0x7FFF	予約済み
-          }
-          0x70..=0x77 => {
-            // Mode 20 SRAM (256Kバイト)
-          }
-          0x78..=0x7D => {
-            // 0x0000-0xFFFF	予約済み
-          }
-          0x7E => {
-            // 0x0000-0x1FFF	下位RAM
-            // 0x2000-0x7FFF	上位RAM
-            // 0x8000-0xFFFF	拡張RAM
-          }
-          0x7F => {
-            // 0x0000-0xFFFF	拡張RAM
-          }
-          0x80..=0xBF => {
-            // 0x0000-0xFFFF	バンク0x00-0x3Fのミラー
-          }
-          0xC0..=0xFF => {
-            // 0x0000-0xFFFF	Mode 21 ROM
-          }
-        }
       }
       // 2=LoROM/32K Banks + S-DD1     Mode 22 (mappable) "Super MMC"
       // 3=LoROM/32K Banks + SA-1      Mode 23 (mappable) "Emulates Super MMC"
@@ -139,6 +102,7 @@ impl Cartridge {
         match bank {
           0x00..=0x3F => {
             match addr {
+              // 0x0000-0x1FFF	下位RAM	0x7E
               0x8000..=0xFFFF => {
                 // $00: $000000 - $007FFF
                 // $01: $008000 - $00FFFF
@@ -220,7 +184,71 @@ impl Cartridge {
       }
       0x1 => {
         // HiROM/64K Banks             Mode 21 (HiROM)
-        0
+        match bank {
+          0x00..=0x2F => {
+            match addr {
+              // 0x0000-0x1FFF	下位RAM => bus.rsで実装
+              // 0x8000-0xFFFF	Mode 21 ROM (0xC0-0xEFより)
+              0x8000..=0xFFFF => {
+                let addr = ((bank as u32) << 15) | ((addr as u32) & 0x7FFF);
+                self.rom[addr as usize]
+              }
+              _ => panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+            }
+          }
+          0x30..=0x3F => {
+            match addr {
+              // 0x0000-0x1FFF	下位RAM => bus.rsで実装
+              // 0x6000-0x7FFF	Mode 21 SRAM (128Kバイト)
+              0x6000..=0x7FFF => {
+                let addr = addr as usize - 0x6000;
+                let bank = bank as usize - 0x30;
+                let addr = addr + (0x2000 * bank);
+                self.sram[addr]
+              }
+              // 0x8000-0xFFFF	Mode 21 ROM (0xF0-0xFFより)
+              0x8000..=0xFFFF => {
+                let addr = ((bank as u32) << 15) | ((addr as u32) & 0x7FFF);
+                self.rom[addr as usize]
+              }
+              _ => panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+            }
+          }
+          0x40..=0x5F => {
+            // 0x0000-0xFFFF	Mode 21 ROM
+            let addr = ((bank as u32) << 15) | (addr as u32);
+            self.rom[addr as usize]
+          }
+          0x60..=0x6F => {
+            // 	0x0000-0x7FFF	予約済み
+            0
+          }
+          0x70..=0x77 => {
+            // 0x0000-0x7FFF	Mode 20 SRAM (256Kバイト)
+            match addr {
+              0x0000..=0x7FFF => {
+                let addr = addr as usize;
+                let bank = bank as usize - 0x70;
+                let addr = addr + (0x8000 * bank);
+                self.sram[addr]
+              }
+              _ => panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+            }
+          }
+          0x78..=0x7D => {
+            // 0x0000-0xFFFF	予約済み
+            0
+          }
+          0x80..=0xBF => {
+            // 0x0000-0xFFFF	バンク0x00-0x3Fのミラー
+            0
+          }
+          0xC0..=0xFF => {
+            // 0x0000-0xFFFF	Mode 21 ROM
+            0
+          }
+          _ => panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+        }
       }
       // 2=LoROM/32K Banks + S-DD1     Mode 22 (mappable) "Super MMC"
       // 3=LoROM/32K Banks + SA-1      Mode 23 (mappable) "Emulates Super MMC"
