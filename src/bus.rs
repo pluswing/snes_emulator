@@ -224,15 +224,19 @@ impl Bus {
       let mode = self.dmap[channel] & 0x07;
       println!("DMA({} :: {:03b}) {:06X} :: {:04X} S:{:04X} D:{:?}", channel, mode, memory_addr, ppu_addr, transfer_size, direction);
 
+      if ppu_addr == 0x2118 {
+        println!(" VMDATA: {:04X}", self.ppu.vmadd);
+      }
+
       match mode {
         0b000 => {
           // 1レジスタ1書き込み	1 バイト: p
           for _ in 0..transfer_size {
             if direction == DMADrection::CPU_TO_PPU {
               let v = self.mem_read(memory_addr as u32);
-              println!("WRITE: {:04X}", ppu_addr);
+              // println!("WRITE: {:04X}", ppu_addr);
               self.mem_write(ppu_addr, v);
-              println!("DONE");
+              // println!("DONE");
               memory_addr = (memory_addr & 0xFF0000) | ((memory_addr + (1 * increment_weight)) & 0x00FFFF);
             } else {
               // panic!("not inplement DMA 1レジスタ1書き込み PPU to CPU")
@@ -597,7 +601,11 @@ impl Mem for Bus {
           //   // TODO 予約済み領域
           //   panic!("mem_write({:02X}:{:04X}, {:02X})", bank, addr, data)
           // }
-          0x8000..=0xFFFF => self.cartridge.write(bank, addr, data),
+          0x8000..=0xFFFF => {
+            // ドラクエⅤだと？ WRAMに書き込む挙動になっている。
+            // self.cartridge.write(bank, addr, data),
+            self.wram[addr as usize] = data;
+          }
           _ => panic!("not implemented mem_write({:02X}:{:04X}, {:02X})", bank, addr, data)
         }
       }

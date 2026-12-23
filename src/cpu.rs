@@ -603,7 +603,7 @@ impl CPU {
       }
       self.bus.ppu.nmi_flag = false;
 
-      println!("** NMI");
+      // println!("** NMI");
 
       // self.bus.ppu.clear_nmi();
 

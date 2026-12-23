@@ -47,7 +47,7 @@ pub struct PPU {
   setini: u8, // 2133h WO - SETINI  - ディスプレイ制御レジスタ2
   // 2116h WO - VMADDL  - VRAMアドレス (下位8bit)
   // 2117h WO - VMADDH  - VRAMアドレス (上位8bit)
-  vmadd: u16,
+  pub vmadd: u16,
   // 2118h WO - VMDATAL - VRAMデータ書き込み (下位8bit)
   // 2119h WO - VMDATAH - VRAMデータ書き込み (上位8bit)
   vmdata: Vec<u16>,
@@ -709,7 +709,7 @@ impl PPU {
       0x210B => self.bg12nba = data, // 04 => BG1 4 x 0x2000 ?
       0x210C => self.bg34nba = data,
       0x210D => {
-        println!("BG1HOFS: {:02X}", data);
+        // println!("BG1HOFS: {:02X}", data);
         self.bg1hofs = data
       }
       0x210E => self.bg1vofs = data,
