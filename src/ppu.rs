@@ -756,9 +756,6 @@ impl PPU {
         self.coldata = data
       }
       0x2133 => self.setini = data,
-      0x2134 => {} // DQ5でアクセス。READ ONNYのはず。
-      0x2135 => {}
-      0x2136 => {}
       0x2116 => {
         self.vmadd = self.replace_lsb(self.vmadd, data);
       }
@@ -774,6 +771,8 @@ impl PPU {
         }
       }
       0x4201 => self.wrio = data,
+      // read only registers
+      0x2134..=0x213F => {}
       _ => panic!("not implement PPU::write({:04X}, {:02X})", addr, data),
     }
   }

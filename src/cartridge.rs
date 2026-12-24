@@ -86,6 +86,59 @@ impl Cartridge {
       }
       0x1 => {
         // HiROM/64K Banks             Mode 21 (HiROM)
+        match bank {
+          0x00..=0x1F => {
+            panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+          }
+          0x20..=0x3F => {
+            match addr {
+              // 0x0000-0x1FFF	下位RAM => bus.rsで実装
+              // 0x6000-0x7FFF	Mode 21 SRAM (128Kバイト)
+              0x6000..=0x7FFF => {
+                let addr = addr as usize - 0x6000;
+                let bank = bank as usize - 0x30;
+                let addr = addr + (0x2000 * bank);
+                self.sram[addr] = data
+              }
+              _ => panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+            }
+          }
+          0x40..=0x7D => {
+            panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+          }
+          // 0x7E => {}
+          // 0x7F => {}
+          //  -> bus.rsで実装。
+          0x80..=0x9F => {
+            // Mirror of $00–$1F
+            panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+          }
+          0xA0..=0xBF=> {
+            // Mirror of $20–$3F
+            match addr {
+              // 0x0000-0x1FFF	下位RAM => bus.rsで実装
+              // 0x6000-0x7FFF	Mode 21 SRAM (128Kバイト)
+              0x6000..=0x7FFF => {
+                let addr = addr as usize - 0x6000;
+                let bank = bank as usize - 0x30;
+                let addr = addr + (0x2000 * bank);
+                self.sram[addr] = data
+              }
+              _ => panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+            }
+          }
+          0xC0..=0xFD => {
+            // Mirror of $40–$7D
+            panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+          }
+          0xFE..=0xFF => {
+            // HiROM section (program memory)
+            // $3E: $3E0000 - $3EFFFF
+            // $3F: $3F0000 - $3FFFFF
+            panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+          }
+          _ => panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+        }
       }
       // 2=LoROM/32K Banks + S-DD1     Mode 22 (mappable) "Super MMC"
       // 3=LoROM/32K Banks + SA-1      Mode 23 (mappable) "Emulates Super MMC"
@@ -190,7 +243,7 @@ impl Cartridge {
               // 0x0000-0x1FFF	下位RAM => bus.rsで実装
               // 0x8000-0xFFFF	Mode 21 ROM (0xC0-0xEFより)
               0x8000..=0xFFFF => {
-                let addr = ((bank as u32) << 15) | (addr as u32);
+                let addr = ((bank as u32) << 16) | (addr as u32);
                 self.rom[addr as usize]
               }
               _ => panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
@@ -208,7 +261,7 @@ impl Cartridge {
               }
               // 0x8000-0xFFFF	Mode 21 ROM (0xF0-0xFFより)
               0x8000..=0xFFFF => {
-                let addr = ((bank as u32) << 15) | (addr as u32);
+                let addr = ((bank as u32) << 16) | (addr as u32);
                 self.rom[addr as usize]
               }
               _ => panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
@@ -216,7 +269,7 @@ impl Cartridge {
           }
           0x40..=0x7D => {
             // $0000-$FFFF	HiROM section (program memory)
-            let addr = ((bank as u32 - 0x40) << 15) | (addr as u32);
+            let addr = ((bank as u32 - 0x40) << 16) | (addr as u32);
             self.rom[addr as usize]
           }
           // 0x7E => {}
@@ -224,21 +277,47 @@ impl Cartridge {
           //  -> bus.rsで実装。
           0x80..=0x9F => {
             // Mirror of $00–$1F
-            0
+            match addr {
+              // 0x0000-0x1FFF	下位RAM => bus.rsで実装
+              // 0x8000-0xFFFF	Mode 21 ROM (0xC0-0xEFより)
+              0x8000..=0xFFFF => {
+                let addr = ((bank as u32) << 16) | (addr as u32);
+                self.rom[addr as usize]
+              }
+              _ => panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+            }
           }
           0xA0..=0xBF=> {
             // Mirror of $20–$3F
-            0
+            match addr {
+              // 0x0000-0x1FFF	下位RAM => bus.rsで実装
+              // 0x6000-0x7FFF	Mode 21 SRAM (128Kバイト)
+              0x6000..=0x7FFF => {
+                let addr = addr as usize - 0x6000;
+                let bank = bank as usize - 0x30;
+                let addr = addr + (0x2000 * bank);
+                self.sram[addr]
+              }
+              // 0x8000-0xFFFF	Mode 21 ROM (0xF0-0xFFより)
+              0x8000..=0xFFFF => {
+                let addr = ((bank as u32 + 0x50) << 16) | (addr as u32);
+                println!("ADDR: {:02X} {:06X}", bank + 0x50, addr);
+                self.rom[addr as usize]
+              }
+              _ => panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
+            }
           }
           0xC0..=0xFD => {
             // Mirror of $40–$7D
-            0
+            let addr = ((bank as u32 - 0x80) << 16) | (addr as u32);
+            self.rom[addr as usize]
           }
-          0xFF => {
+          0xFE..=0xFF => {
             // HiROM section (program memory)
             // $3E: $3E0000 - $3EFFFF
             // $3F: $3F0000 - $3FFFFF
-            0
+            let addr = ((bank as u32 - 0xC0) << 16) | (addr as u32);
+            self.rom[addr as usize]
           }
           _ => panic!("should not reach ROM: {:02X}:{:04X}", bank, addr)
         }

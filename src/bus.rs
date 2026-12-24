@@ -449,6 +449,13 @@ impl Bus {
   fn write_wram(&mut self, data: u8) {
     // println!("write_wram({:06X}, {:02X})", self.wmadd, data);
     // FIXME: DMA で、WRAM からこのレジスタにアクセスすることはできず、 WRAM への書き込み操作は実行されません。
+    if (self.wmadd & 0x00FFFF) == 0x2180 {
+      let bank = (self.wmadd & 0xFF0000) >> 16;
+      if bank <= 0x3F {
+        self.wmadd = self.wmadd.wrapping_add(1);
+        return
+      }
+    }
     self.mem_write(self.wmadd, data);
     self.wmadd = self.wmadd.wrapping_add(1);
   }
