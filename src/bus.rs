@@ -516,6 +516,7 @@ impl Mem for Bus {
           //   // FIXME カートリッジ 予約済み領域
           //   0x00 // FIXME 何が返るのが正解？
           // }
+          0x6000..=0x7FFF => self.cartridge.read(bank, addr),
           0x8000..=0xFFFF => self.cartridge.read(bank, addr),
           _ => panic!("not implemented mem_read({:02X}:{:04X})", bank, addr)
         }

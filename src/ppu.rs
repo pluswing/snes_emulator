@@ -475,11 +475,11 @@ impl PPU {
       // FIXME サブスクリーン指定のみ見ている。
       // メインスクリーンとの使い分け的な部分が不明。
 
-      if (self.ts & (0x01 << (bg - 1))) != 0 {
-        self.draw_bg_line(scanline, bg, false);
-      }
       if (self.tm & (0x01 << (bg - 1))) != 0 {
         self.draw_bg_line(scanline, bg, true);
+      }
+      if (self.ts & (0x01 << (bg - 1))) != 0 {
+        self.draw_bg_line(scanline, bg, false);
       }
     }
     // self.blend_screen_state()
